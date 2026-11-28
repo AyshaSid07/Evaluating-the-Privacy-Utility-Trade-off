@@ -69,7 +69,7 @@ acs_legend_map = {
     "Highest l-div.": "Highest l-div.",
     "t=0.15": "t=0.15",
     "Strongest DP": "DP ε=0.1",
-    "Strongest Combined": "Combined k=5, ε=0.1"
+    "Strongest Combined": "Combined k=5, ε=0.5"
 }
 
 others_legend_map = {
@@ -78,7 +78,7 @@ others_legend_map = {
     "Highest l-div.": "Highest l-div.",
     "t=0.15": "t=0.15",
     "Strongest DP": "DP ε=0.1 / 0.5*",
-    "Strongest Combined": "Combined k=5, ε=0.1 / 0.5*"
+    "Strongest Combined": "Combined k=5, ε=0.5"
 }
 
 dfs = []
