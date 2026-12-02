@@ -1,16 +1,17 @@
 # Evaluating the Privacy-Utility Trade-off
 
-This repository contains the experimental framework developed for evaluating privacy-preserving techniques on multiple real-world datasets.
+This repository contains the experimental framework developed for evaluating privacy-preserving techniques on six public tabular datasets.
 
 The framework includes:
-- anonymization
-- differential privacy
-- privacy risk assessment
-- utility evaluation
+- Traditional anonymization (k-anonymity, l-diversity, t-closeness via ARX)
+- Differentially private synthetic data generation (SmartNoise MST)
+- Layered combination (ARX followed by DP synthesis)
+- Privacy risk assessment (Weighted-match record linkage, black-box Attribute Inference Attack, Distance to Closest Record)
+- Downstream ML utility evaluation (TSTR)
 
-------------------------------------------------------------------------
+---
 
-# Datasets Included
+## Datasets Included
 
 - ACS Employment
 - ACS Income
@@ -19,200 +20,111 @@ The framework includes:
 - Credit Card Clients
 - MEPS
 
-------------------------------------------------------------------------
+---
 
-# Repository Structure
+## Repository Structure
 
 ```text
 Evaluating-the-Privacy-Utility-Trade-off/
 │
-├── ACS Employment/
-├── ACS Income/
-├── ACS Public Coverage/
-├── Bank Marketing/
-├── Credit Card Clients/
-├── MEPS/
+├── Experimental Framework/
+│   ├── ACS Employment/
+│   ├── ACS Income/
+│   ├── ACS Public Coverage/
+│   ├── Bank Marketing/
+│   ├── Credit Card Clients/
+│   └── MEPS/
+├── results/
+├── plotting/
+├── requirements.txt
 └── README.md
 ```
 
-------------------------------------------------------------------------
+---
 
-# Installation Instructions
+## Installation Instructions
 
-## 1. Clone Repository
+### 1. Clone Repository
 
 ```bash
-git clone https://github.com/AyshaSid07/Evaluating-the-Privacy-Utility-Trade-off.git
+git clone [https://github.com/AyshaSid07/Evaluating-the-Privacy-Utility-Trade-off.git](https://github.com/AyshaSid07/Evaluating-the-Privacy-Utility-Trade-off.git)
 cd Evaluating-the-Privacy-Utility-Trade-off
 ```
 
-------------------------------------------------------------------------
+### 2. Python Requirements
 
-# Requirements
-
-## Python Dependencies
-
-Install the required Python libraries:
+The experiments were run using **Python 3.11.3**. Install the exact package versions listed in `requirements.txt`:
 
 ```bash
-pip install pandas
-pip install numpy
-pip install scikit-learn
-pip install folktables
-pip install snsynth
-pip install aif360
-pip install adversarial-robustness-toolbox
+pip install -r requirements.txt
 ```
 
-------------------------------------------------------------------------
+### 3. Java & ARX Requirements
 
-## Java Requirements
+Traditional anonymization was run using **OpenJDK 21.0.11** and **ARX 3.9.2** (`libarx-3.9.2.jar`).
 
-Install:
-- Java JDK
-- ARX Data Anonymization Framework
-
-Check Java installation:
+Check your Java installation:
 
 ```bash
 java -version
 javac -version
 ```
 
-ARX website:
+1. Download the **Cross-platform Java Library (Including Dependencies)** for ARX 3.9.2 from [arx.deidentifier.org](https://arx.deidentifier.org/).
+2. Extract the archive and place `libarx-3.9.2.jar` (or rename it to `libarx.jar` to match the compile commands below) in the repository root directory.
 
-```text
-https://arx.deidentifier.org/
-```
+---
 
-------------------------------------------------------------------------
+## Running ARX Anonymization
 
-# Setting Up ARX
-
-## Step 1: Download ARX
-
-Download the **Cross-platform Java Library (Including Dependencies)** from:
-
-```text
-https://arx.deidentifier.org/
-```
-
-## Step 2: Extract ARX
-
-Extract the downloaded ARX package.
-
-## Step 3: Add ARX Library
-
-Rename the downloaded library to:
-
-```text
-libarx.jar
-```
-
-Place it in the repository root directory:
-
-```text
-Evaluating-the-Privacy-Utility-Trade-off/
-│
-├── libarx.jar
-├── ACS Employment/
-├── ACS Income/
-├── ACS Public Coverage/
-├── Bank Marketing/
-├── Credit Card Clients/
-├── MEPS/
-└── README.md
-```
-
-## Step 4: Compile and Run ARX Programs
-
-Navigate to the dataset's anonymization folder and compile the corresponding ARX Java file.
+Navigate to a dataset's `anonymization/` folder inside `Experimental Framework/` and compile/run its ARX Java file.
 
 Example for ACS Employment:
 
-### Compile
-
 ```bash
-javac -cp "../../libarx.jar" ARX_employment.java
+javac -cp "../../../libarx.jar" ARX_employment.java
+java -cp ".:../../../libarx.jar" ARX_employment
 ```
 
-### Run
+*(On Windows, replace `:` with `;` in the classpath.)*
 
-```bash
-java -cp "../../libarx.jar" ARX_employment.java
-```
+Replace `ARX_employment` with the corresponding file for the other datasets:
+- `ARX_income`
+- `ARX_public_coverage`
+- `ARX_bank_marketing`
+- `ARX_credit_card_clients`
+- `ARX_meps`
 
-To run another dataset, replace `ARX_employment` with the corresponding Java file name:
-
-- ARX_income
-- ARX_public_coverage
-- ARX_bank_marketing
-- ARX_credit_card_clients
-- ARX_meps
-
-## Step 5: Clean Anonymized Datasets
-
-After the anonymization process completes, run:
+After anonymization completes, remove fully suppressed records:
 
 ```bash
 python clean_arx_data.py
 ```
 
-This removes fully suppressed records from the generated ARX datasets.
+---
 
-------------------------------------------------------------------------
+## Experimental Workflow
 
-# Dataset README Files
-
-Each dataset folder contains a separate README file with:
-- dataset-specific instructions
-- execution steps
-- anonymization details
-- utility evaluation details
-- privacy risk assessment details
-
-------------------------------------------------------------------------
-
-# How to Run Experiments
-
-Go to a dataset folder:
-
-```bash
-cd "ACS Employment"
-```
-
-Then follow the instructions provided in:
-
-```text
-ACS Employment/README.md
-```
-
-------------------------------------------------------------------------
-
-# Experimental Workflow
-
-The workflow used in the experiments is:
+Each dataset folder under `Experimental Framework/` contains a dataset-specific `README.md` with exact execution commands. The general workflow is:
 
 1. Prepare dataset
-2. Split dataset
+2. Split dataset (80% train / 20% test)
 3. Add linkage index
 4. Apply anonymization using ARX
 5. Clean anonymized datasets
-6. Generate differentially private datasets
-7. Perform privacy risk assessment
-8. Evaluate utility
-9. Store results
+6. Generate differentially private synthetic datasets
+7. Perform privacy risk assessment (Linkage, AIA, DCR)
+8. Evaluate ML utility (TSTR)
+9. Generate plots from `plotting/`
 
-------------------------------------------------------------------------
+---
 
-# Results
+## Results
 
 The framework generates:
-- utility evaluation results
-- Attribute Inference Attack results
-- linkage attack results
-- DCR evaluation results
+- Record linkage attack results
+- Attribute Inference Attack (AIA) results
+- Distance to Closest Record (DCR) results
+- TSTR utility evaluation results
 
-Results are stored inside the `results/` folder of each dataset.
-
-------------------------------------------------------------------------
+All final experimental results are stored in the central `results/` directory at the repository root.

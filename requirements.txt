@@ -1,0 +1,14 @@
+# Environment requirements (not installed via pip):
+# Python 3.11.3
+# OpenJDK 21.0.11 (build 21.0.11+10-1-24.04.2-Ubuntu)
+# ARX 3.9.2 (libarx-3.9.2.jar)
+
+smartnoise-synth==1.0.8
+smartnoise-sql==1.0.10
+adversarial-robustness-toolbox==1.20.1
+scikit-learn==1.8.0
+pandas==3.0.3
+numpy==2.4.5
+matplotlib==3.11.2
+aif360==0.6.1
+folktables==0.0.12
