@@ -1,17 +1,18 @@
-import pandas as pd
-import matplotlib.pyplot as plt
-import numpy as np
-from matplotlib.patches import Patch
-from pathlib import Path
 import glob
+import re
+from pathlib import Path
+import matplotlib.pyplot as plt
+from matplotlib.patches import Patch
+import numpy as np
+import pandas as pd
 
-output_dir = Path("")
+output_dir = Path("./plots")
 output_dir.mkdir(parents=True, exist_ok=True)
 
 linkage_files = glob.glob("../../results/linkage/*all_runs*.csv")
 
 def get_dataset_base_name(filename):
-    fname = filename.lower()
+    fname = Path(filename).name.lower()
     if "employment" in fname: return "ACS Employment"
     if "income" in fname: return "ACS Income"
     if "bank" in fname: return "Bank Marketing"
@@ -22,22 +23,39 @@ def get_dataset_base_name(filename):
 
 files = {get_dataset_base_name(f): f for f in linkage_files}
 
-selected_patterns = {
-    "Baseline": "No anonymization (Baseline)",
-    "k=3": "k = 3",
-    "k=5": "k = 5",
-    "k=10": "k = 10",
-    "k=15": "k = 15",
-    "k=5, l=3": "l = 3",
-    "k=5, l=5": "l = 5",
-    "k=5, t=0.15": "t = 0.15",
-    "k=5, t=0.3": "t = 0.3",
+dataset_l_values = {
+    "ACS Income": (3, 5),
+    "ACS Public Coverage": (3, 5),
+    "ACS Employment": (3, 5),
+    "Bank Marketing": (2, 3),
+    "Credit Card Clients": (2, 4),
+    "MEPS": (2, 3),
 }
 
-configs_order = list(selected_patterns.keys())
+configs_order = [
+    "Baseline",
+    "k=3",
+    "k=5",
+    "k=10",
+    "k=15",
+    "k=5, low l",
+    "k=5, high l",
+    "k=5, t=0.15",
+    "k=5, t=0.3",
+]
+
+acs_legend_labels = {
+    "k=5, low l": "k=5, l=3",
+    "k=5, high l": "k=5, l=5",
+}
+
+other_legend_labels = {
+    "k=5, low l": "k=5, low l (2)",
+    "k=5, high l": "k=5, high l (3/4)",
+}
 
 dataset_display_labels = {
-    "ACS Income": "ACS Income\n(195,655 Records)",
+    "ACS Income": "ACS Income\n(195,665 Records)",
     "ACS Public Coverage": "ACS Public Coverage\n(138,218 Records)",
     "ACS Employment": "ACS Employment\n(378,818 Records)",
     "Bank Marketing": "Bank Marketing\n(41,188 Records)",
@@ -55,25 +73,45 @@ def load_and_standardize(dataset_name, file_path):
     df["Hit_Precision"] = pd.to_numeric(df[target_col], errors="coerce")
     return df
 
+def pattern_regex(pattern):
+    escaped = re.escape(pattern)
+    if "." in pattern:
+        return rf"(?<!\d){escaped}0*(?![\d.])"
+    return rf"(?<!\d){escaped}(?![\d.])"
+
 def select_config_rows(df, dataset_name):
+    l_low, l_high = dataset_l_values[dataset_name]
+    patterns = {
+        "Baseline": "No anonymization (Baseline)",
+        "k=3": "k = 3",
+        "k=5": "k = 5",
+        "k=10": "k = 10",
+        "k=15": "k = 15",
+        "k=5, low l": f"l = {l_low}",
+        "k=5, high l": f"l = {l_high}",
+        "k=5, t=0.15": "t = 0.15",
+        "k=5, t=0.3": "t = 0.3",
+    }
+
+    col = "Configuration" if "Configuration" in df.columns else "Dataset"
+    cfg_str = df[col].astype(str)
     selected_rows = []
 
-    for label, pattern in selected_patterns.items():
+    for label, pattern in patterns.items():
         if label == "Baseline":
-            match = df[df["Configuration" if "Configuration" in df.columns else "Dataset"].astype(str).str.contains(pattern, regex=False, na=False)].copy()
+            mask = cfg_str.str.contains(pattern, regex=False, na=False)
         else:
-            col = "Configuration" if "Configuration" in df.columns else "Dataset"
-            match = df[
-                df[col].astype(str).str.contains("ARX", regex=False, na=False)
-                & df[col].astype(str).str.contains(pattern, regex=False, na=False)
-            ].copy()
+            mask = (
+                cfg_str.str.contains("ARX", regex=False, na=False)
+                & cfg_str.str.contains(pattern_regex(pattern), regex=True, na=False)
+            )
+            if label in ["k=3", "k=5", "k=10", "k=15"]:
+                mask &= (
+                    ~cfg_str.str.contains("l =", regex=False, na=False)
+                    & ~cfg_str.str.contains("t =", regex=False, na=False)
+                )
 
-            if label in ["k=3", "k=5"]:
-                match = match[
-                    ~match[col].astype(str).str.contains("l =", regex=False, na=False)
-                    & ~match[col].astype(str).str.contains("t =", regex=False, na=False)
-                ]
-
+        match = df[mask].copy()
         if not match.empty:
             match["Config_Label"] = label
             selected_rows.append(match)
@@ -90,13 +128,20 @@ for dataset_name, file_path in files.items():
         all_selected.append(selected)
 
 plot_df = pd.concat(all_selected, ignore_index=True)
-plot_df.to_csv(output_dir / "linkage_selected_plot_data.csv", index=False)
 
 cmap = plt.get_cmap("Set3")
 colors = [cmap(i) for i in range(len(configs_order))]
 config_colors = dict(zip(configs_order, colors))
 
-def make_grouped_boxplot(dataframe, dataset_group, title, output_path, y_max=None):
+def make_grouped_boxplot(
+    dataframe,
+    dataset_group,
+    title,
+    output_path,
+    legend_overrides=None,
+    y_max=None,
+):
+    legend_overrides = legend_overrides or {}
     fig, ax = plt.subplots(figsize=(16, 7))
 
     box_data = []
@@ -164,7 +209,7 @@ def make_grouped_boxplot(dataframe, dataset_group, title, output_path, y_max=Non
             edgecolor="black",
             linewidth=0.25,
             zorder=3,
-            clip_on=False
+            clip_on=False,
         )
 
     ax.set_xticks(xtick_positions)
@@ -182,7 +227,12 @@ def make_grouped_boxplot(dataframe, dataset_group, title, output_path, y_max=Non
         ax.set_ylim(bottom=-1.0)
 
     legend_handles = [
-        Patch(facecolor=config_colors[config], edgecolor="black", alpha=0.75, label=config)
+        Patch(
+            facecolor=config_colors[config],
+            edgecolor="black",
+            alpha=0.75,
+            label=legend_overrides.get(config, config),
+        )
         for config in configs_order
     ]
 
@@ -190,15 +240,14 @@ def make_grouped_boxplot(dataframe, dataset_group, title, output_path, y_max=Non
         handles=legend_handles,
         title="Privacy Configuration",
         loc="upper center",
-        ncol=10,
+        ncol=len(configs_order),
         bbox_to_anchor=(0.5, 0.88),
         frameon=True,
         fontsize=11,
-        title_fontsize=12
+        title_fontsize=12,
     )
 
     plt.subplots_adjust(top=0.78, bottom=0.10, left=0.06, right=0.98)
-
     plt.savefig(output_path, dpi=300, bbox_inches="tight")
     plt.close()
 
@@ -207,7 +256,8 @@ make_grouped_boxplot(
     dataset_group=acs_datasets,
     title="Record Linkage Attack Re-identification Success Rate: ACS Datasets",
     output_path=output_dir / "linkage_boxplot_acs_datasets.png",
-    y_max=100
+    legend_overrides=acs_legend_labels,
+    y_max=100,
 )
 
 make_grouped_boxplot(
@@ -215,5 +265,6 @@ make_grouped_boxplot(
     dataset_group=other_datasets,
     title="Record Linkage Attack Re-identification Success Rate: Bank Marketing, Credit Card Clients, and MEPS",
     output_path=output_dir / "linkage_boxplot_bank_card_meps.png",
-    y_max=100
+    legend_overrides=other_legend_labels,
+    y_max=100,
 )
